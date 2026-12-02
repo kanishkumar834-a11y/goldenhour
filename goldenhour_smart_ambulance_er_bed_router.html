@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoldenHour | Smart Ambulance &amp; ER Bed Router (Coimbatore Command)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#050811',
+              900: '#0a101d',
+              850: '#0f172a',
+              800: '#152038',
+              700: '#1f2e4d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS & JS (unpkg with automatic jsDelivr fallback) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />');
+      document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>');
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #050811;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a101d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f2e4d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+
+    .leaflet-container {
+      background: #e2e8f0 !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border: 1px solid #334155 !important;
+      border-radius: 12px !important;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+    }
+
+    /* Animations */
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.22); }
+    }
+    .animate-pulse-fast {
+      animation: pulse-fast 1.4s infinite ease-in-out;
+    }
+
+    @keyframes dash-flow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+    .route-animated {
+      animation: dash-flow 1.1s linear infinite;
+    }
+
+    /* Map Hospital Photo Cover Marker */
+    .hosp-photo-pin {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+    .hosp-photo-pin:hover {
+      transform: scale(1.16) translateY(-3px);
+      z-index: 999 !important;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1f2e4d;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      background: #22d3ee;
+      border: 2px solid #050811;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- TOP COMMAND HEADER -->
+  <header class="sticky top-0 z-40 bg-obsidian-900/95 backdrop-blur-md border-b border-slate-800/90 px-3 sm:px-6 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Brand & City Context -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-red-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-600/25 border border-rose-400/30">
+          <i data-lucide="heart-pulse" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">GoldenHour</h1>
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              Coimbatore 18-Hospital ER Grid
+            </span>
+            <span class="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/25">
+              <i data-lucide="cpu" class="w-3 h-3"></i> SIMULATED TELEMETRY
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">
+            Smart Ambulance Dispatch, Weighted ER Bed Matching &amp; Green Corridor Signal Preemption
+          </p>
+        </div>
+      </div>
+
+      <!-- Role Switcher Pills -->
+      <nav aria-label="Command Role Views" class="flex items-center bg-obsidian-950/90 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+        <button onclick="setRoleView('ALL')" id="role-btn-ALL" class="role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap transition">
+          Command Overview
+        </button>
+        <button onclick="setRoleView('AMBULANCE')" id="role-btn-AMBULANCE" class="role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent whitespace-nowrap transition">
+          Ambulance Crew
+        </button>
+        <button onclick="setRoleView('HOSPITAL')" id="role-btn-HOSPITAL" class="role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent whitespace-nowrap transition">
+          Hospital ER Desk
+        </button>
+        <button onclick="setRoleView('TRAFFIC')" id="role-btn-TRAFFIC" class="role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent whitespace-nowrap transition">
+          Traffic Control
+        </button>
+      </nav>
+
+      <!-- Simulation Controls & Primary Actions -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Play / Pause Auto-Simulation -->
+        <button onclick="toggleSimulation()" id="btn-sim-toggle" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition active:scale-95">
+          <i id="icon-sim-toggle" data-lucide="pause" class="w-3.5 h-3.5"></i>
+          <span id="label-sim-toggle">Live Sim: ON</span>
+        </button>
+
+        <!-- Speed Toggle (1x / 2x) -->
+        <button onclick="toggleSimSpeed()" id="btn-sim-speed" class="px-2.5 py-2 rounded-xl text-xs font-mono font-bold bg-obsidian-800 hover:bg-obsidian-700 text-cyan-300 border border-slate-700 transition" title="Toggle Simulation Speed">
+          1x
+        </button>
+
+        <!-- Judge & Architecture Drawer Button -->
+        <button onclick="openJudgeDrawer()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-obsidian-800 hover:bg-obsidian-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
+          <i data-lucide="scale" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span class="hidden sm:inline">Judge &amp; Tech</span>
+        </button>
+
+        <!-- New Emergency Dispatch Button -->
+        <button onclick="openDispatchModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white shadow-lg shadow-rose-600/25 border border-rose-400/30 flex items-center gap-1.5 transition active:scale-95">
+          <i data-lucide="ambulance" class="w-4 h-4"></i>
+          <span>New Dispatch</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE TELEMETRY STRIP -->
+  <section class="bg-obsidian-900/70 border-b border-slate-800/80 px-3 sm:px-6 py-2">
+    <div class="max-w-[1600px] mx-auto grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2.5">
+      <div class="bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Active Runs</div>
+          <div id="kpi-active-runs" class="text-sm font-mono font-bold text-rose-400 mt-0.5">2 En Route</div>
+        </div>
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse-fast"></span>
+      </div>
+
+      <div class="bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Green Signals</div>
+          <div id="kpi-green-signals" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">0 / 10 Active</div>
+        </div>
+        <i data-lucide="traffic-cone" class="w-4 h-4 text-emerald-400"></i>
+      </div>
+
+      <div class="bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Avail. ICU / Trauma</div>
+          <div id="kpi-avail-beds" class="text-sm font-mono font-bold text-cyan-300 mt-0.5">0 / 0</div>
+        </div>
+        <i data-lucide="bed-double" class="w-4 h-4 text-cyan-400"></i>
+      </div>
+
+      <div class="bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Best Match ETA</div>
+          <div id="kpi-best-eta" class="text-sm font-mono font-bold text-white mt-0.5">--:--</div>
+        </div>
+        <i data-lucide="timer" class="w-4 h-4 text-amber-400"></i>
+      </div>
+
+      <div class="hidden xl:flex bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Congestion Zones</div>
+          <div id="kpi-congestion" class="text-sm font-mono font-bold text-amber-400 mt-0.5">2 Active</div>
+        </div>
+        <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400"></i>
+      </div>
+
+      <div class="hidden xl:flex bg-obsidian-850/90 border border-slate-800 rounded-xl px-3 py-2 items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Preempt Radius</div>
+          <div id="kpi-radius" class="text-sm font-mono font-bold text-cyan-300 mt-0.5">850 m</div>
+        </div>
+        <i data-lucide="radar" class="w-4 h-4 text-cyan-400"></i>
+      </div>
+    </div>
+  </section>
+
+  <!-- NON-BLOCKING TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MAIN COMMAND WORKSPACE -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT / CENTER COLUMN: TACTICAL MAP + HOSPITAL MATCHING ENGINE -->
+    <div id="col-left-main" class="lg:col-span-7 xl:col-span-8 space-y-4">
+
+      <!-- ACTIVE AMBULANCE SELECTOR & TELEMETRY BAR -->
+      <section class="bg-obsidian-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Selected Unit:</span>
+            <div id="ambulance-selector-pills" class="flex items-center gap-1.5 flex-wrap">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Dynamic Event Injection Buttons (Great for Live Judge Demos) -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <a id="btn-active-gmaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 flex items-center gap-1 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <span>Open Route in Google Maps</span>
+            </a>
+            <button onclick="injectTrafficBottleneck()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 flex items-center gap-1 transition">
+              <i data-lucide="traffic-cone" class="w-3.5 h-3.5"></i>
+              <span>Simulate Avinashi Rd Jam</span>
+            </button>
+            <button onclick="simulateBedSurge()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 flex items-center gap-1 transition">
+              <i data-lucide="bed-x" class="w-3.5 h-3.5"></i>
+              <span>Simulate Top ER Full</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Mission Telemetry Strip -->
+        <div id="active-mission-banner" class="bg-obsidian-950/90 border border-slate-800/90 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LEAFLET TACTICAL MAP -->
+      <section id="map-section" class="bg-obsidian-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+        <!-- Map Toolbar -->
+        <div class="px-3.5 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-obsidian-950/60">
+          <div class="flex items-center gap-2 flex-wrap">
+            <i data-lucide="map-pinned" class="w-4 h-4 text-cyan-400"></i>
+            <span class="text-xs sm:text-sm font-bold text-white">Coimbatore Live Map</span>
+
+            <!-- Unblocked Tile Layer Switcher -->
+            <div class="flex items-center bg-obsidian-900 p-0.5 rounded-xl border border-slate-700/80 text-[10px] font-semibold">
+              <button onclick="setMapStyle('STREET')" id="map-style-STREET" class="map-style-btn px-2 py-1 rounded-lg bg-cyan-500 text-slate-950 font-bold transition">
+                Street (Google-Style)
+              </button>
+              <button onclick="setMapStyle('OSM')" id="map-style-OSM" class="map-style-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition">
+                OpenStreetMap
+              </button>
+              <button onclick="setMapStyle('SATELLITE')" id="map-style-SATELLITE" class="map-style-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition">
+                Satellite
+              </button>
+              <button onclick="setMapStyle('DARK')" id="map-style-DARK" class="map-style-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition">
+                Tactical Dark
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Preemption Radius Control -->
+            <div class="flex items-center gap-2 bg-obsidian-850 border border-slate-700/80 rounded-xl px-2.5 py-1 text-[11px]">
+              <span class="text-slate-400 whitespace-nowrap">Preempt Radius:</span>
+              <input type="range" id="preempt-radius-slider" min="400" max="1500" step="50" value="850" oninput="onPreemptRadiusChange(this.value)" class="w-20 sm:w-24" />
+              <span id="preempt-radius-label" class="font-mono font-bold text-cyan-300 w-12 text-right">850m</span>
+            </div>
+
+            <!-- Traffic Bottleneck Overlay Toggle -->
+            <button onclick="toggleTrafficOverlay()" id="btn-toggle-traffic-overlay" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/35 flex items-center gap-1 transition">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span>Congestion</span>
+            </button>
+
+            <button onclick="recenterMap()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-obsidian-850 hover:bg-obsidian-700 text-slate-200 border border-slate-700 flex items-center gap-1 transition" title="Fit All 18 Coimbatore Hospitals">
+              <i data-lucide="crosshair" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Fit City</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Map Canvas Wrapper -->
+        <div class="relative h-[410px] sm:h-[460px] w-full">
+          <div id="leaflet-map" class="w-full h-full z-10"></div>
+
+          <!-- Offline / Fallback High-Detail SVG Vector Road Map if all network tile CDNs are offline -->
+          <svg id="fallback-map-svg" viewBox="0 0 900 480" class="hidden w-full h-full bg-obsidian-950"></svg>
+
+          <!-- Floating Legend -->
+          <div class="absolute bottom-3 left-3 z-[500] bg-obsidian-950/92 backdrop-blur-md border border-slate-700/80 rounded-xl p-2.5 text-[11px] space-y-1.5 shadow-xl">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Coimbatore Map Key</div>
+            <div class="flex items-center gap-2 text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+              <span>Active Ambulance Unit</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-200">
+              <span class="w-4 h-3 rounded border border-cyan-400 bg-slate-800 text-[7px] font-mono text-cyan-300 inline-flex items-center justify-center">IMG</span>
+              <span>18 Coimbatore Hospital Covers</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+              <span>Green Preempted Signal</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-200">
+              <span class="w-3 h-0.5 bg-amber-400 inline-block"></span>
+              <span>Traffic Bottleneck Zone</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MULTI-FACTOR HOSPITAL MATCHING ENGINE & "WHY THIS HOSPITAL?" EXPLAINER -->
+      <section id="matching-engine-section" class="bg-obsidian-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-cyan-400"></i>
+              <span>Coimbatore 18-Hospital Matching &amp; Directory Engine</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Ranks all 18 major Coimbatore hospitals live by weighted ETA, ICU/Trauma readiness, and clinical specialty fit.
+            </p>
+          </div>
+
+          <!-- Scoring Presets -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="applyWeightPreset('BALANCED')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-obsidian-850 hover:bg-obsidian-700 text-slate-200 border border-slate-700 transition">
+              Balanced
+            </button>
+            <button onclick="applyWeightPreset('SPEED')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-obsidian-850 hover:bg-obsidian-700 text-cyan-300 border border-cyan-500/30 transition">
+              Golden-Minute ETA
+            </button>
+            <button onclick="applyWeightPreset('CRITICAL')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-obsidian-850 hover:bg-obsidian-700 text-rose-300 border border-rose-500/30 transition">
+              ICU &amp; Specialist First
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Weight Sliders -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-obsidian-950/75 border border-slate-800/80 rounded-xl p-3">
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-medium">ETA &amp; Traffic Weight</span>
+              <span id="val-w-eta" class="font-mono font-bold text-cyan-300">40%</span>
+            </div>
+            <input type="range" id="slider-w-eta" min="10" max="70" value="40" oninput="onWeightChange()" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-medium">ICU / Trauma Bed Weight</span>
+              <span id="val-w-bed" class="font-mono font-bold text-emerald-300">35%</span>
+            </div>
+            <input type="range" id="slider-w-bed" min="10" max="70" value="35" oninput="onWeightChange()" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-medium">Specialist &amp; Surge Fit</span>
+              <span id="val-w-spec" class="font-mono font-bold text-amber-300">25%</span>
+            </div>
+            <input type="range" id="slider-w-spec" min="10" max="70" value="25" oninput="onWeightChange()" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Hospital Search & Category Filter Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-obsidian-950/60 border border-slate-800 rounded-xl p-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              id="hospital-search-input"
+              oninput="renderMatchingEngine()"
+              placeholder="Search hospital, road, or area (e.g., Peelamedu, KMCH, Trichy Rd, Pediatric)..."
+              class="w-full bg-obsidian-900 border border-slate-700/90 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          <div class="flex items-center gap-1 flex-wrap">
+            <button onclick="setHospitalCategoryFilter('ALL')" id="hcat-ALL" class="hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+              All 18
+            </button>
+            <button onclick="setHospitalCategoryFilter('TRAUMA')" id="hcat-TRAUMA" class="hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white border border-transparent transition">
+              Level-1 Trauma
+            </button>
+            <button onclick="setHospitalCategoryFilter('CARDIAC')" id="hcat-CARDIAC" class="hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white border border-transparent transition">
+              Cardiac &amp; Neuro
+            </button>
+            <button onclick="setHospitalCategoryFilter('PEDIATRIC')" id="hcat-PEDIATRIC" class="hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white border border-transparent transition">
+              Pediatric
+            </button>
+            <button onclick="setHospitalCategoryFilter('PUBLIC')" id="hcat-PUBLIC" class="hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white border border-transparent transition">
+              Govt &amp; Public
+            </button>
+          </div>
+        </div>
+
+        <!-- Candidate Hospitals Ranked Cards + "Why This Hospital?" Breakdown -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          <div id="hospital-ranking-list" class="xl:col-span-7 space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div id="why-hospital-panel" class="xl:col-span-5 bg-obsidian-950/90 border border-cyan-500/25 rounded-xl p-3.5 space-y-3 sticky top-20">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT SIDEBAR COLUMN: HOSPITAL ER DESK + TRAFFIC SIGNAL MATRIX + AUDIT LOG -->
+    <aside id="col-right-sidebar" class="lg:col-span-5 xl:col-span-4 space-y-4">
+
+      <!-- 4. HOSPITAL ER BED & PRE-ALERT DESK -->
+      <section id="er-desk-section" class="bg-obsidian-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="hospital" class="w-4 h-4 text-emerald-400"></i>
+              <span>Hospital ER Bed &amp; Pre-Alert Desk</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">Manage live bed capacity &amp; incoming trauma pre-alerts</p>
+          </div>
+        </div>
+
+        <!-- Hospital Selector -->
+        <div>
+          <label class="block text-[11px] font-mono uppercase text-slate-400 mb-1">Select Hospital Facility</label>
+          <select id="er-desk-hospital-select" onchange="renderErDesk()" class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Live Bed Counters (+/-) -->
+        <div id="er-bed-controls" class="grid grid-cols-3 gap-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Incoming Ambulance Pre-Alerts -->
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-mono uppercase tracking-wider text-slate-400">Incoming Ambulance Pre-Alerts</span>
+            <span id="er-prealert-count" class="font-mono font-bold text-cyan-300">0 Active</span>
+          </div>
+          <div id="er-prealerts-list" class="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. TRAFFIC CONTROL & GREEN CORRIDOR PREEMPTION MATRIX -->
+      <section id="traffic-section" class="bg-obsidian-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="traffic-cone" class="w-4 h-4 text-emerald-400"></i>
+              <span>Green Corridor Signal Matrix</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">Auto-preempts junctions inside radius or override manually</p>
+          </div>
+          <span id="traffic-active-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            AUTO-CORRIDOR
+          </span>
+        </div>
+
+        <div id="junction-matrix-list" class="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- LIVE COMMAND AUDIT LOG -->
+      <section class="bg-obsidian-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
+            <span>Live Dispatch &amp; Signal Audit Log</span>
+          </h3>
+          <span class="text-[10px] font-mono text-slate-500">REAL-TIME</span>
+        </div>
+        <div id="audit-log-list" class="space-y-1.5 max-h-40 overflow-y-auto text-[11px] font-mono">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- NEW EMERGENCY DISPATCH MODAL -->
+  <div id="dispatch-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-obsidian-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center">
+            <i data-lucide="siren" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">New Emergency Ambulance Dispatch</h3>
+            <p class="text-[11px] text-slate-400">Auto-scores Coimbatore hospitals, locks optimal ER bed &amp; arms green corridor</p>
+          </div>
+        </div>
+        <button onclick="closeDispatchModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="dispatch-form" onsubmit="handleNewDispatch(event)" class="space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Coimbatore Pickup Zone</label>
+            <select id="disp-pickup" class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400">
+              <option value="Gandhipuram Bus Hub">Gandhipuram Bus Hub (11.0183, 76.9674)</option>
+              <option value="Ukkadam Junction">Ukkadam Junction (10.9905, 76.9618)</option>
+              <option value="Peelamedu / Fun Mall">Peelamedu / Fun Mall (11.0285, 77.0072)</option>
+              <option value="RS Puram DB Road">RS Puram DB Road (11.0076, 76.9512)</option>
+              <option value="Singanallur Flyover">Singanallur Flyover (10.9998, 77.0245)</option>
+              <option value="Neelambur L&T Bypass">Neelambur L&amp;T Bypass (11.0620, 77.0840)</option>
+              <option value="Sundarapuram Junction">Sundarapuram Junction (10.9610, 76.9725)</option>
+              <option value="Saibaba Colony Junction">Saibaba Colony Junction (11.0280, 76.9490)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Emergency Clinical Type</label>
+            <select id="disp-condition" class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400">
+              <option value="Polytrauma">Polytrauma (Trauma Bay + Ortho/Neuro)</option>
+              <option value="STEMI Cardiac">STEMI Cardiac (Cath Lab + Cardiac ICU)</option>
+              <option value="Acute Stroke">Acute Stroke (Neuro CT + Stroke Unit)</option>
+              <option value="Pediatric / Obstetric">Pediatric / Obstetric (NICU / High-Risk OB)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Triage Acuity / Severity</label>
+            <select id="disp-severity" class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400">
+              <option value="CRITICAL">Level 1 — Life-Threatening (Immediate)</option>
+              <option value="HIGH" selected>Level 2 — Urgent / Unstable</option>
+              <option value="MODERATE">Level 3 — Semi-Urgent Transfer</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Corridor &amp; Routing Mode</label>
+            <select id="disp-mode" class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400">
+              <option value="GREEN_CORRIDOR">Green Corridor + Smart ER Lock</option>
+              <option value="FAST_ETA">Minimum Travel Time Priority</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Paramedic Vitals &amp; Incident Note</label>
+          <input type="text" id="disp-vitals" value="BP 88/54 mmHg, HR 128 bpm, SpO2 91% — RTA / Crush injury" required class="w-full bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <button type="button" onclick="closeDispatchModal()" class="px-4 py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 text-slate-300 font-semibold">
+            Cancel
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-lg shadow-rose-600/25 flex items-center gap-1.5">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Dispatch &amp; Lock ER Bed</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JUDGE EVALUATION & ARCHITECTURE DRAWER -->
+  <div id="judge-drawer" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex justify-end">
+    <div class="bg-obsidian-900 border-l border-slate-700 w-full max-w-lg h-full overflow-y-auto p-5 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3.5 sticky top-0 bg-obsidian-900 z-10">
+        <div class="flex items-center gap-2">
+          <i data-lucide="award" class="w-5 h-5 text-cyan-400"></i>
+          <h2 class="text-base font-bold text-white">Judge Evaluation &amp; System Architecture</h2>
+        </div>
+        <button onclick="closeJudgeDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-obsidian-850">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 1. Scoring Formula -->
+      <div class="bg-obsidian-950/90 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+        <div class="font-mono text-[11px] uppercase text-cyan-400 font-bold">1. Weighted Hospital Matching Formula</div>
+        <p class="text-slate-300 leading-relaxed">
+          Each candidate Coimbatore hospital <span class="font-mono text-white">H</span> receives a normalized <span class="font-mono text-cyan-300">0–100</span> suitability score:
+        </p>
+        <div class="bg-obsidian-900 border border-slate-800 rounded-lg p-2.5 font-mono text-[11px] text-emerald-300 leading-relaxed">
+          Score(H) = w_eta · S_eta(H) + w_bed · S_bed(H) + w_spec · S_fit(H, condition, surge)
+        </div>
+        <ul class="text-slate-400 space-y-1 list-disc list-inside text-[11px]">
+          <li><strong class="text-slate-200">S_eta:</strong> Penalizes travel minutes and active congestion along the corridor.</li>
+          <li><strong class="text-slate-200">S_bed:</strong> Rewards available ICU, Trauma Bay, and Cath-Lab capacity (hard penalty if 0 beds).</li>
+          <li><strong class="text-slate-200">S_fit:</strong> Boosts clinical specialty match (Polytrauma, STEMI Cardiac, Acute Stroke, Pediatric/OB) and discounts high ER surge load.</li>
+        </ul>
+      </div>
+
+      <!-- 2. Green Corridor Preemption & Failover Logic -->
+      <div class="bg-obsidian-950/90 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+        <div class="font-mono text-[11px] uppercase text-emerald-400 font-bold">2. Signal Preemption &amp; Failover Resilience</div>
+        <ul class="text-slate-300 space-y-1.5 text-[11px] leading-relaxed">
+          <li><strong>Proximity Preemption:</strong> Junctions within the configurable preemption radius (default <span class="font-mono text-cyan-300">850m</span>) along an active route automatically switch to <span class="text-emerald-400 font-semibold">Green Preempted</span> and hold conflicting cross-traffic.</li>
+          <li><strong>Manual Override &amp; Failover:</strong> Traffic operators can manually force or release any junction at any time; if external map tiles or CDN scripts are unreachable, the app automatically renders an offline-safe tactical canvas fallback.</li>
+        </ul>
+      </div>
+
+      <!-- 3. Synthetic Data & Ethics Disclaimer -->
+      <div class="bg-amber-950/30 border border-amber-500/35 rounded-xl p-3.5 space-y-1.5 text-xs">
+        <div class="font-mono text-[11px] uppercase text-amber-300 font-bold flex items-center gap-1.5">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span>3. Simulation &amp; Synthetic Data Disclaimer</span>
+        </div>
+        <p class="text-amber-100/90 text-[11px] leading-relaxed">
+          All hospital bed counts, patient vitals, ambulance telemetry pings, and traffic congestion indices in this prototype are <strong>synthetic simulation data</strong> created for academic evaluation and command-center demonstration—not live clinical or municipal feeds.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOLDENHOUR APPLICATION ENGINE -->
+  <script>
+    /**
+     * 2. COMPREHENSIVE COIMBATORE HOSPITALS DIRECTORY (18 REAL EMERGENCY & MULTISPECIALTY HOSPITALS WITH COVER IMAGES)
+     */
+    const HOSPITAL_FALLBACK_IMG = 'https://placehold.co/640x320/0f172a/38bdf8?text=Coimbatore+Emergency+Hospital';
+
+    let HOSPITALS = [
+      {
+        id: 'HOSP-GANGA',
+        name: 'Ganga Medical Centre & Hospital',
+        shortName: 'Ganga',
+        area: 'Mettupalayam Rd, Saibaba Kovil',
+        phone: '+91 422 248 5000',
+        traumaLevel: 'Level-1 Trauma & Ortho',
+        categoryTags: ['TRAUMA', 'CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0315,
+        lon: 76.9498,
+        icuBeds: 10,
+        traumaBays: 6,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 38,
+        specialties: ['Polytrauma', 'Acute Stroke', 'STEMI Cardiac']
+      },
+      {
+        id: 'HOSP-KMCH',
+        name: 'Kovai Medical Center & Hospital (KMCH)',
+        shortName: 'KMCH',
+        area: '99 Avinashi Rd, Peelamedu / Civil Aerodrome',
+        phone: '+91 422 432 3800',
+        traumaLevel: 'Level-1 Trauma, Cardiac & Neuro',
+        categoryTags: ['TRAUMA', 'CARDIAC', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0419,
+        lon: 77.0405,
+        icuBeds: 14,
+        traumaBays: 7,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 42,
+        specialties: ['STEMI Cardiac', 'Polytrauma', 'Acute Stroke', 'Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-PSG',
+        name: 'PSG Hospitals',
+        shortName: 'PSG',
+        area: '1674 Avinashi Rd, Peelamedu',
+        phone: '+91 422 257 0170',
+        traumaLevel: 'Level-1 Multi-Specialty & Teaching',
+        categoryTags: ['TRAUMA', 'CARDIAC', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0247,
+        lon: 77.0028,
+        icuBeds: 15,
+        traumaBays: 7,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 48,
+        specialties: ['Polytrauma', 'STEMI Cardiac', 'Acute Stroke', 'Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-KG',
+        name: 'KG Hospital',
+        shortName: 'KG Hosp',
+        area: 'Govt Arts College Rd, Gopalapuram / Race Course',
+        phone: '+91 422 221 2121',
+        traumaLevel: 'Level-1 Trauma, Stroke & Cardiac',
+        categoryTags: ['TRAUMA', 'CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0016,
+        lon: 76.9688,
+        icuBeds: 8,
+        traumaBays: 4,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 52,
+        specialties: ['STEMI Cardiac', 'Acute Stroke', 'Polytrauma']
+      },
+      {
+        id: 'HOSP-GKNM',
+        name: 'G. Kuppuswamy Naidu Memorial Hospital (GKNM)',
+        shortName: 'GKNM',
+        area: 'Nethaji Rd, Pappanaickenpalayam',
+        phone: '+91 422 224 5000',
+        traumaLevel: 'Cardiac, Oncology & Critical Care',
+        categoryTags: ['CARDIAC', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1596541223130-5d31a73fb6c6?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0121,
+        lon: 76.9818,
+        icuBeds: 11,
+        traumaBays: 4,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 45,
+        specialties: ['STEMI Cardiac', 'Acute Stroke', 'Pediatric / Obstetric', 'Polytrauma']
+      },
+      {
+        id: 'HOSP-SRK',
+        name: 'Sri Ramakrishna Hospital',
+        shortName: 'Ramakrishna',
+        area: '395 Sarojini Naidu Rd, New Siddhapudur',
+        phone: '+91 422 450 0000',
+        traumaLevel: 'Multi-Specialty, Cardiac & Neuro',
+        categoryTags: ['TRAUMA', 'CARDIAC', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0229,
+        lon: 76.9765,
+        icuBeds: 9,
+        traumaBays: 5,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 46,
+        specialties: ['STEMI Cardiac', 'Acute Stroke', 'Pediatric / Obstetric', 'Polytrauma']
+      },
+      {
+        id: 'HOSP-CMCH',
+        name: 'Coimbatore Medical College Hospital (CMCH)',
+        shortName: 'CMCH Govt',
+        area: 'Trichy Rd, Near Railway Station / Lanka Corner',
+        phone: '+91 422 230 1393',
+        traumaLevel: 'Govt Tertiary & Trauma Center',
+        categoryTags: ['TRAUMA', 'PUBLIC', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1504439468489-c8920d796a29?auto=format&fit=crop&w=640&q=80',
+        lat: 10.9958,
+        lon: 76.9698,
+        icuBeds: 18,
+        traumaBays: 9,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 64,
+        specialties: ['Polytrauma', 'Acute Stroke', 'STEMI Cardiac', 'Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-ROYAL-NEEL',
+        name: 'Royal Care Super Speciality Hospital (Neelambur)',
+        shortName: 'Royal Care',
+        area: 'L&T Bypass Rd, Neelambur',
+        phone: '+91 422 222 7000',
+        traumaLevel: 'Level-1 Trauma, Transplant & Neuro',
+        categoryTags: ['TRAUMA', 'CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0645,
+        lon: 77.0885,
+        icuBeds: 12,
+        traumaBays: 6,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 36,
+        specialties: ['Polytrauma', 'Acute Stroke', 'STEMI Cardiac']
+      },
+      {
+        id: 'HOSP-ROYAL-CITY',
+        name: 'Royal Care Hospital (City Unit)',
+        shortName: 'Royal City',
+        area: 'Dr. Nanjappa Rd, Gandhipuram',
+        phone: '+91 422 223 3000',
+        traumaLevel: 'City Acute Emergency & Cardiac',
+        categoryTags: ['CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0155,
+        lon: 76.9665,
+        icuBeds: 6,
+        traumaBays: 3,
+        cathLabReady: true,
+        strokeReady: false,
+        surgeLoad: 44,
+        specialties: ['STEMI Cardiac', 'Polytrauma']
+      },
+      {
+        id: 'HOSP-GEM',
+        name: 'GEM Hospital & Research Centre',
+        shortName: 'GEM Hosp',
+        area: 'Pankaja Mills Rd, Ramanathapuram',
+        phone: '+91 422 232 5100',
+        traumaLevel: 'GI, Laparoscopic & Emergency Surgery',
+        categoryTags: ['TRAUMA'],
+        imageUrl: 'https://images.unsplash.com/photo-1581594693702-fbdc51b2763b?auto=format&fit=crop&w=640&q=80',
+        lat: 10.9968,
+        lon: 76.9932,
+        icuBeds: 7,
+        traumaBays: 4,
+        cathLabReady: false,
+        strokeReady: false,
+        surgeLoad: 40,
+        specialties: ['Polytrauma']
+      },
+      {
+        id: 'HOSP-VGM',
+        name: 'VGM Hospital',
+        shortName: 'VGM Hosp',
+        area: 'Trichy Rd, Singanallur',
+        phone: '+91 422 257 2222',
+        traumaLevel: 'Trauma, Ortho & Polytrauma Care',
+        categoryTags: ['TRAUMA'],
+        imageUrl: 'https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0002,
+        lon: 77.0245,
+        icuBeds: 6,
+        traumaBays: 4,
+        cathLabReady: false,
+        strokeReady: false,
+        surgeLoad: 43,
+        specialties: ['Polytrauma']
+      },
+      {
+        id: 'HOSP-NG',
+        name: 'NG Hospital & Research Centre',
+        shortName: 'NG Hosp',
+        area: '577 Trichy Rd, Singanallur',
+        phone: '+91 422 259 5963',
+        traumaLevel: 'Multi-Specialty & Neuro Emergency',
+        categoryTags: ['CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1512678080530-7760d81faba6?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0012,
+        lon: 77.0282,
+        icuBeds: 6,
+        traumaBays: 3,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 47,
+        specialties: ['Acute Stroke', 'STEMI Cardiac', 'Polytrauma']
+      },
+      {
+        id: 'HOSP-HIND',
+        name: 'Hindusthan Hospital',
+        shortName: 'Hindusthan',
+        area: 'Nava India Rd, Udaiyampalayam',
+        phone: '+91 422 432 7777',
+        traumaLevel: 'Critical Care, Pulmonology & Trauma',
+        categoryTags: ['TRAUMA', 'CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0195,
+        lon: 76.9965,
+        icuBeds: 8,
+        traumaBays: 4,
+        cathLabReady: true,
+        strokeReady: true,
+        surgeLoad: 41,
+        specialties: ['Polytrauma', 'STEMI Cardiac', 'Acute Stroke']
+      },
+      {
+        id: 'HOSP-ABIRAMI',
+        name: 'Sree Abirami Hospital',
+        shortName: 'Abirami',
+        area: '33 Madukkarai Rd, Sundarapuram',
+        phone: '+91 422 246 6666',
+        traumaLevel: 'South Coimbatore Multi-Specialty & Trauma',
+        categoryTags: ['TRAUMA', 'PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1632833239869-a37e3a5806d2?auto=format&fit=crop&w=640&q=80',
+        lat: 10.9585,
+        lon: 76.9718,
+        icuBeds: 7,
+        traumaBays: 4,
+        cathLabReady: false,
+        strokeReady: false,
+        surgeLoad: 39,
+        specialties: ['Polytrauma', 'Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-KTVR',
+        name: 'KTVR Group Hospital',
+        shortName: 'KTVR',
+        area: '20 Narayana Guru Rd, Saibaba Colony',
+        phone: '+91 422 244 5451',
+        traumaLevel: 'North-West Emergency & Ortho',
+        categoryTags: ['TRAUMA'],
+        imageUrl: 'https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0298,
+        lon: 76.9482,
+        icuBeds: 5,
+        traumaBays: 3,
+        cathLabReady: false,
+        strokeReady: false,
+        surgeLoad: 42,
+        specialties: ['Polytrauma']
+      },
+      {
+        id: 'HOSP-MASONIC',
+        name: 'Masonic Medical Centre for Children',
+        shortName: 'Masonic',
+        area: '232 Race Course Rd',
+        phone: '+91 422 222 1351',
+        traumaLevel: 'Dedicated Pediatric Emergency & PICU',
+        categoryTags: ['PEDIATRIC'],
+        imageUrl: 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0028,
+        lon: 76.9742,
+        icuBeds: 9,
+        traumaBays: 4,
+        cathLabReady: false,
+        strokeReady: false,
+        surgeLoad: 34,
+        specialties: ['Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-ESI',
+        name: 'Govt. Medical College & ESI Hospital',
+        shortName: 'ESI Govt',
+        area: 'Kamarajar Rd, Singanallur',
+        phone: '+91 422 257 4391',
+        traumaLevel: 'Public Tertiary & Industrial Trauma',
+        categoryTags: ['PUBLIC', 'TRAUMA'],
+        imageUrl: 'https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?auto=format&fit=crop&w=640&q=80',
+        lat: 11.0094,
+        lon: 77.0244,
+        icuBeds: 12,
+        traumaBays: 6,
+        cathLabReady: false,
+        strokeReady: true,
+        surgeLoad: 58,
+        specialties: ['Polytrauma', 'Acute Stroke', 'Pediatric / Obstetric']
+      },
+      {
+        id: 'HOSP-SRIBALA',
+        name: 'Sri Bala Medical Centre & Hospital',
+        shortName: 'Sri Bala',
+        area: '901 Trichy Rd, Ramanathapuram',
+        phone: '+91 422 231 5555',
+        traumaLevel: 'Central-East 24/7 Emergency',
+        categoryTags: ['CARDIAC'],
+        imageUrl: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=640&q=80',
+        lat: 10.9961,
+        lon: 76.9968,
+        icuBeds: 5,
+        traumaBays: 3,
+        cathLabReady: true,
+        strokeReady: false,
+        surgeLoad: 40,
+        specialties: ['STEMI Cardiac', 'Polytrauma']
+      }
+    ];
+
+    /**
+     * 3. MAJOR COIMBATORE SIGNAL JUNCTIONS (10 CORRIDOR NODES)
+     */
+    let JUNCTIONS = [
+      { id: 'J-GP', name: 'Gandhipuram Central Signal', corridor: 'Dr. Nanjappa / Cross Cut Rd', lat: 11.0182, lon: 76.9675, manualOverride: null },
+      { id: 'J-SB', name: 'Saibaba Kovil Junction', corridor: 'Mettupalayam Rd', lat: 11.0308, lon: 76.9502, manualOverride: null },
+      { id: 'J-LM', name: 'Lakshmi Mills Signal', corridor: 'Avinashi Rd', lat: 11.0165, lon: 76.9862, manualOverride: null },
+      { id: 'J-NI', name: 'Nava India Junction', corridor: 'Avinashi Rd', lat: 11.0218, lon: 76.9962, manualOverride: null },
+      { id: 'J-HC', name: 'Hopes College Junction', corridor: 'Avinashi Rd', lat: 11.0278, lon: 77.0165, manualOverride: null },
+      { id: 'J-KM', name: 'KMCH / Sitra Airport Signal', corridor: 'Avinashi Rd', lat: 11.0402, lon: 77.0390, manualOverride: null },
+      { id: 'J-NL', name: 'Neelambur L&T Bypass Flyover', corridor: 'Avinashi / NH-544', lat: 11.0625, lon: 77.0850, manualOverride: null },
+      { id: 'J-RM', name: 'Ramanathapuram Signal', corridor: 'Trichy Rd', lat: 10.9965, lon: 76.9945, manualOverride: null },
+      { id: 'J-SG', name: 'Singanallur Bus Terminus Signal', corridor: 'Trichy Rd', lat: 11.0005, lon: 77.0255, manualOverride: null },
+      { id: 'J-UK', name: 'Ukkadam Flyover Signal', corridor: 'Trichy / Madukkarai Rd', lat: 10.9905, lon: 76.9618, manualOverride: null }
+    ];
+
+    /**
+     * 4. TRAFFIC CONGESTION / BOTTLENECK ZONES
+     */
+    let CONGESTION_ZONES = [
+      {
+        id: 'CZ-1',
+        label: 'Lakshmi Mills & Nava India Bottleneck',
+        lat: 11.0195,
+        lon: 76.9915,
+        radiusMeters: 440,
+        delayFactor: 1.45,
+        reason: 'Peak arterial flow & flyover ramp merge'
+      },
+      {
+        id: 'CZ-2',
+        label: 'Ukkadam Market Approach Slowdown',
+        lat: 10.9918,
+        lon: 76.9645,
+        radiusMeters: 380,
+        delayFactor: 1.35,
+        reason: 'South-bound market & flyover approach traffic'
+      }
+    ];
+
+    /**
+     * 5. ACTIVE AMBULANCES & LIVE MISSIONS
+     */
+    let AMBULANCES = [
+      {
+        id: 'AMB-TN37-01',
+        callsign: 'ALS-01 (TN-37-G-1081)',
+        crew: 'Paramedic Arjun & Pilot Mani',
+        condition: 'STEMI Cardiac',
+        severity: 'CRITICAL',
+        vitals: 'Chest pain radiating left arm, BP 152/96, HR 114 bpm',
+        pickupLabel: 'Gandhipuram Bus Hub',
+        lat: 11.0168,
+        lon: 76.9720,
+        targetHospitalId: 'HOSP-GKNM',
+        routeCoords: [
+          [11.0183, 76.9674],
+          [11.0155, 76.9755],
+          [11.0121, 76.9818]
+        ],
+        progress: 0.25,
+        speedKmh: 48,
+        bedLocked: true,
+        preAlertAck: false
+      },
+      {
+        id: 'AMB-TN37-04',
+        callsign: 'ALS-04 (TN-37-G-1084)',
+        crew: 'Paramedic Kavitha & Pilot Suresh',
+        condition: 'Polytrauma',
+        severity: 'HIGH',
+        vitals: 'Post-RTA limb & head trauma, SpO2 94%, GCS 13',
+        pickupLabel: 'Peelamedu / Fun Mall',
+        lat: 11.0315,
+        lon: 77.0180,
+        targetHospitalId: 'HOSP-KMCH',
+        routeCoords: [
+          [11.0285, 77.0072],
+          [11.0345, 77.0245],
+          [11.0419, 77.0405]
+        ],
+        progress: 0.20,
+        speedKmh: 52,
+        bedLocked: true,
+        preAlertAck: true
+      }
+    ];
+
+    /**
+     * COIMBATORE DISPATCH PICKUP ZONES
+     */
+    const PICKUP_ZONES = {
+      'Gandhipuram Bus Hub': { lat: 11.0183, lon: 76.9674 },
+      'Ukkadam Junction': { lat: 10.9905, lon: 76.9618 },
+      'Peelamedu / Fun Mall': { lat: 11.0285, lon: 77.0072 },
+      'RS Puram DB Road': { lat: 11.0076, lon: 76.9512 },
+      'Singanallur Flyover': { lat: 10.9998, lon: 77.0245 },
+      'Neelambur L&T Bypass': { lat: 11.0620, lon: 77.0840 },
+      'Sundarapuram Junction': { lat: 10.9610, lon: 76.9725 },
+      'Saibaba Colony Junction': { lat: 11.0280, lon: 76.9490 }
+    };
+
+    /**
+     * TILE PROVIDERS (FREE, OPEN-ACCESS, ZERO-API-KEY, NEVER ACCESS BLOCKED)
+     */
+    const MAP_TILE_PROVIDERS = {
+      STREET: {
+        name: 'Street (Google-Style)',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, NGA'
+      },
+      OSM: {
+        name: 'OpenStreetMap',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '&copy; OpenStreetMap contributors'
+      },
+      SATELLITE: {
+        name: 'Satellite',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics'
+      },
+      DARK: {
+        name: 'Tactical Dark',
+        url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+      }
+    };
+
+    /**
+     * APPLICATION STATE
+     */
+    let selectedAmbulanceId = AMBULANCES[0].id;
+    let selectedBreakdownHospitalId = null;
+    let currentRoleView = 'ALL';
+    let currentMapStyle = 'STREET';
+    let hospitalCategoryFilter = 'ALL';
+    let simRunning = true;
+    let simSpeed = 1;
+    let preemptRadiusMeters = 850;
+    let showCongestionOverlay = true;
+
+    let weights = {
+      eta: 0.40,
+      bed: 0.35,
+      spec: 0.25
+    };
+
+    let AUDIT_LOGS = [
+      { time: '19:52:10', text: 'ALS-01 dispatched for STEMI Cardiac; matched GKNM Hospital & locked Cardiac ICU bay.', type: 'rose' },
+      { time: '19:53:42', text: 'ALS-04 dispatched for Polytrauma; KMCH ER pre-alert acknowledged.', type: 'cyan' },
+      { time: '19:55:05', text: 'Loaded 18 Coimbatore emergency hospitals & 10 arterial traffic signals.', type: 'emerald' }
+    ];
+
+    let leafletMap = null;
+    let currentTileLayer = null;
+    let tileErrorCount = 0;
+    let useSvgFallback = false;
+    let mapLayers = {
+      routes: null,
+      congestion: null,
+      hospitals: null,
+      ambulances: null,
+      junctions: null
+    };
+
+    /**
+     * BUILD REAL GOOGLE MAPS TURN-BY-TURN URL
+     */
+    function buildGoogleMapsNavUrl(originLat, originLon, destLat, destLon) {
+      return `https://www.google.com/maps/dir/?api=1&origin=${originLat.toFixed(5)},${originLon.toFixed(5)}&destination=${destLat.toFixed(5)},${destLon.toFixed(5)}&travelmode=driving`;
+    }
+
+    /**
+     * INITIALIZE ON WINDOW LOAD
+     */
+    window.onload = function () {
+      initMapEngine();
+      populateErHospitalDropdown();
+      syncAllViews();
+      startSimulationLoop();
+      window.addEventListener('resize', () => {
+        if (leafletMap) leafletMap.invalidateSize();
+      });
+    };
+
+    /**
+     * INITIALIZE REAL UNBLOCKED LEAFLET MAP + TILE FALLBACK WATCHDOG
+     */
+    function initMapEngine() {
+      try {
+        if (typeof L === 'undefined') {
+          throw new Error('Leaflet library unavailable');
+        }
+        leafletMap = L.map('leaflet-map', {
+          center: [11.0150, 76.9950],
+          zoom: 12,
+          zoomControl: true
+        });
+
+        applyTileProvider('STREET');
+
+        mapLayers.congestion = L.layerGroup().addTo(leafletMap);
+        mapLayers.routes = L.layerGroup().addTo(leafletMap);
+        mapLayers.junctions = L.layerGroup().addTo(leafletMap);
+        mapLayers.hospitals = L.layerGroup().addTo(leafletMap);
+        mapLayers.ambulances = L.layerGroup().addTo(leafletMap);
+
+        setTimeout(() => {
+          if (leafletMap) leafletMap.invalidateSize();
+        }, 250);
+      } catch (err) {
+        activateSvgVectorFallback('Leaflet CDN unreachable — switched to offline Coimbatore vector road map.');
+      }
+    }
+
+    function applyTileProvider(styleKey) {
+      if (!leafletMap) return;
+      const provider = MAP_TILE_PROVIDERS[styleKey] || MAP_TILE_PROVIDERS.STREET;
+      tileErrorCount = 0;
+
+      if (currentTileLayer) {
+        leafletMap.removeLayer(currentTileLayer);
+      }
+
+      currentTileLayer = L.tileLayer(provider.url, {
+        maxZoom: 19,
+        attribution: provider.attribution
+      });
+
+      // Automatic fallback if current tile server is blocked by network/firewall
+      currentTileLayer.on('tileerror', () => {
+        tileErrorCount += 1;
+        if (tileErrorCount >= 4) {
+          if (styleKey !== 'OSM') {
+            pushAuditLog(`${provider.name} tiles blocked; auto-switching to OpenStreetMap tiles.`, 'amber');
+            setMapStyle('OSM');
+          } else {
+            activateSvgVectorFallback('Network map tiles blocked — switched to built-in Coimbatore SVG road map.');
+          }
+        }
+      });
+
+      currentTileLayer.addTo(leafletMap);
+    }
+
+    function setMapStyle(styleKey) {
+      currentMapStyle = styleKey;
+      document.querySelectorAll('.map-style-btn').forEach(btn => {
+        btn.className = 'map-style-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition';
+      });
+      const activeBtn = document.getElementById(`map-style-${styleKey}`);
+      if (activeBtn) {
+        activeBtn.className = 'map-style-btn px-2 py-1 rounded-lg bg-cyan-500 text-slate-950 font-bold transition';
+      }
+
+      if (useSvgFallback) return;
+      applyTileProvider(styleKey);
+    }
+
+    function activateSvgVectorFallback(logMsg) {
+      if (useSvgFallback) return;
+      useSvgFallback = true;
+      document.getElementById('leaflet-map').classList.add('hidden');
+      const svgEl = document.getElementById('fallback-map-svg');
+      svgEl.classList.remove('hidden');
+      pushAuditLog(logMsg, 'amber');
+      renderMap();
+    }
+
+    /**
+     * HAVERSINE DISTANCE IN METERS
+     */
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /**
+     * INTERPOLATE POSITION ALONG POLYLINE WAYPOINTS (progress 0..1)
+     */
+    function interpolatePolyline(coords, progress) {
+      if (!coords || coords.length === 0) return { lat: 11.0168, lon: 76.9850 };
+      if (coords.length === 1 || progress <= 0) return { lat: coords[0][0], lon: coords[0][1] };
+      if (progress >= 1) return { lat: coords[coords.length - 1][0], lon: coords[coords.length - 1][1] };
+
+      const segCount = coords.length - 1;
+      const scaled = progress * segCount;
+      const idx = Math.min(segCount - 1, Math.floor(scaled));
+      const localT = scaled - idx;
+
+      const [lat1, lon1] = coords[idx];
+      const [lat2, lon2] = coords[idx + 1];
+      return {
+        lat: lat1 + (lat2 - lat1) * localT,
+        lon: lon1 + (lon2 - lon1) * localT
+      };
+    }
+
+    /**
+     * COMPUTE TRAFFIC-ADJUSTED ETA (MINUTES) FROM POINT TO HOSPITAL
+     */
+    function computeEtaMinutes(fromLat, fromLon, hosp, remainingRatio = 1.0) {
+      const distKm = (haversineMeters(fromLat, fromLon, hosp.lat, hosp.lon) / 1000) * Math.max(0.2, remainingRatio);
+      // Check if any congestion zone overlaps the midpoint
+      const midLat = (fromLat + hosp.lat) / 2;
+      const midLon = (fromLon + hosp.lon) / 2;
+      let congestionMultiplier = 1.0;
+
+      if (showCongestionOverlay) {
+        CONGESTION_ZONES.forEach(cz => {
+          if (haversineMeters(midLat, midLon, cz.lat, cz.lon) <= cz.radiusMeters + 600) {
+            congestionMultiplier = Math.max(congestionMultiplier, cz.delayFactor);
+          }
+        });
+      }
+
+      const effectiveSpeedKmh = Math.max(18, 42 / congestionMultiplier);
+      return Math.max(1, Math.round((distKm / effectiveSpeedKmh) * 60));
+    }
+
+    /**
+     * MULTI-FACTOR HOSPITAL MATCHING ENGINE
+     * Returns sorted candidate hospitals with detailed sub-scores & reasons
+     */
+    function rankHospitalsForAmbulance(amb) {
+      const scored = HOSPITALS.map(hosp => {
+        const etaMins = computeEtaMinutes(amb.lat, amb.lon, hosp, 1.0 - amb.progress * 0.4);
+        const totalCriticalBeds = hosp.icuBeds + hosp.traumaBays;
+        const specMatch = hosp.specialties.includes(amb.condition);
+
+        // 1. ETA Sub-score (0..100)
+        const etaScore = Math.max(10, Math.min(100, Math.round(100 - (etaMins - 2) * 4.5)));
+
+        // 2. Bed Sub-score (0..100)
+        let bedScore = Math.min(100, Math.round(totalCriticalBeds * 6.5));
+        if (hosp.icuBeds === 0 || hosp.traumaBays === 0) {
+          bedScore = Math.max(5, Math.round(bedScore * 0.35));
+        }
+
+        // 3. Specialist & Surge Fit Sub-score (0..100)
+        const specBase = specMatch ? 88 : 52;
+        const cathBonus = (amb.condition === 'STEMI Cardiac' && hosp.cathLabReady) ? 10 : 0;
+        const strokeBonus = (amb.condition === 'Acute Stroke' && hosp.strokeReady) ? 10 : 0;
+        const pedBonus = (amb.condition === 'Pediatric / Obstetric' && hosp.id === 'HOSP-MASONIC') ? 12 : 0;
+        const surgePenalty = Math.round(hosp.surgeLoad * 0.24);
+        const specScore = Math.max(10, Math.min(100, specBase + cathBonus + strokeBonus + pedBonus - surgePenalty));
+
+        const compositeScore = Math.round(
+          weights.eta * etaScore +
+          weights.bed * bedScore +
+          weights.spec * specScore
+        );
+
+        const reasons = [];
+        reasons.push(`ETA ${etaMins} min (${etaScore}/100)`);
+        reasons.push(`${hosp.icuBeds} ICU & ${hosp.traumaBays} Trauma beds (${bedScore}/100)`);
+        reasons.push(specMatch ? `Matches ${amb.condition} protocol` : `General 24/7 ER fallback`);
+        if (hosp.surgeLoad >= 60) reasons.push(`High surge load (${hosp.surgeLoad}%)`);
+
+        return {
+          hospital: hosp,
+          etaMins,
+          etaScore,
+          bedScore,
+          specScore,
+          specMatch,
+          compositeScore,
+          reasons
+        };
+      });
+
+      return scored.sort((a, b) => b.compositeScore - a.compositeScore);
+    }
+
+    /**
+     * COMPUTE SIGNAL JUNCTION STATES BASED ON PROXIMITY TO ACTIVE AMBULANCES
+     */
+    function evaluateJunctionStates() {
+      return JUNCTIONS.map(junc => {
+        if (junc.manualOverride === 'GREEN') {
+          return { ...junc, state: 'GREEN_OVERRIDE', nearestDist: null, nearestAmb: null };
+        }
+        if (junc.manualOverride === 'RED_HOLD') {
+          return { ...junc, state: 'RED_HOLD', nearestDist: null, nearestAmb: null };
+        }
+
+        let closestDist = Infinity;
+        let closestAmb = null;
+
+        AMBULANCES.forEach(amb => {
+          if (amb.progress >= 0.99) return;
+          const d = haversineMeters(amb.lat, amb.lon, junc.lat, junc.lon);
+          if (d < closestDist) {
+            closestDist = d;
+            closestAmb = amb;
+          }
+        });
+
+        let state = 'NORMAL';
+        if (closestDist <= preemptRadiusMeters) {
+          state = 'GREEN_PREEMPTED';
+        } else if (closestDist <= preemptRadiusMeters * 1.45) {
+          state = 'APPROACHING';
+        }
+
+        return {
+          ...junc,
+          state,
+          nearestDist: Number.isFinite(closestDist) ? Math.round(closestDist) : null,
+          nearestAmb: closestAmb ? closestAmb.id : null
+        };
+      });
+    }
+
+    /**
+     * REAL-TIME SIMULATION TICK
+     */
+    function startSimulationLoop() {
+      setInterval(() => {
+        if (!simRunning) return;
+
+        let changed = false;
+        AMBULANCES.forEach(amb => {
+          if (amb.progress < 1) {
+            const step = 0.008 * simSpeed;
+            amb.progress = Math.min(1, amb.progress + step);
+            const pos = interpolatePolyline(amb.routeCoords, amb.progress);
+            amb.lat = pos.lat;
+            amb.lon = pos.lon;
+            changed = true;
+
+            if (amb.progress >= 1) {
+              const targetHosp = HOSPITALS.find(h => h.id === amb.targetHospitalId);
+              pushAuditLog(
+                `${amb.id} arrived at ${targetHosp ? targetHosp.name : 'Hospital ER'}; patient handover initiated.`,
+                'emerald'
+              );
+              showToast(`${amb.callsign} reached ${targetHosp ? targetHosp.name : 'destination ER'}!`, 'success');
+            }
+          }
+        });
+
+        if (changed) {
+          updateKpis();
+          renderMap();
+          renderErDesk();
+          renderJunctionMatrix();
+          updateActiveMissionBanner();
+        }
+      }, 650);
+    }
+
+    /**
+     * MASTER SYNC OF ALL UI SECTIONS
+     */
+    function syncAllViews() {
+      updateKpis();
+      renderAmbulanceSelector();
+      updateActiveMissionBanner();
+      renderMap();
+      renderMatchingEngine();
+      renderErDesk();
+      renderJunctionMatrix();
+      renderAuditLog();
+      lucide.createIcons();
+    }
+
+    /**
+     * UPDATE TOP TELEMETRY KPI STRIP
+     */
+    function updateKpis() {
+      const enRouteCount = AMBULANCES.filter(a => a.progress < 1).length;
+      const juncStates = evaluateJunctionStates();
+      const greenCount = juncStates.filter(j => j.state === 'GREEN_PREEMPTED' || j.state === 'GREEN_OVERRIDE').length;
+      const totalIcu = HOSPITALS.reduce((s, h) => s + h.icuBeds, 0);
+      const totalTrauma = HOSPITALS.reduce((s, h) => s + h.traumaBays, 0);
+
+      const selectedAmb = getSelectedAmbulance();
+      const ranked = rankHospitalsForAmbulance(selectedAmb);
+      const bestEta = ranked.length > 0 ? `${ranked[0].etaMins} min` : '--';
+
+      document.getElementById('kpi-active-runs').textContent = `${enRouteCount} En Route`;
+      document.getElementById('kpi-green-signals').textContent = `${greenCount} / ${JUNCTIONS.length} Active`;
+      document.getElementById('kpi-avail-beds').textContent = `${totalIcu} ICU / ${totalTrauma} TRM`;
+      document.getElementById('kpi-best-eta').textContent = bestEta;
+      document.getElementById('kpi-congestion').textContent = `${CONGESTION_ZONES.length} Active`;
+      document.getElementById('kpi-radius').textContent = `${preemptRadiusMeters} m`;
+    }
+
+    function getSelectedAmbulance() {
+      return AMBULANCES.find(a => a.id === selectedAmbulanceId) || AMBULANCES[0];
+    }
+
+    /**
+     * RENDER AMBULANCE SELECTOR PILLS & MISSION TELEMETRY BANNER
+     */
+    function renderAmbulanceSelector() {
+      const wrap = document.getElementById('ambulance-selector-pills');
+      wrap.innerHTML = AMBULANCES.map(amb => {
+        const active = amb.id === selectedAmbulanceId;
+        const cls = active
+          ? 'bg-rose-600/25 text-rose-200 border-rose-500 shadow-sm'
+          : 'bg-obsidian-850 text-slate-400 hover:text-white border-slate-700';
+        return `
+          <button onclick="selectAmbulance('${amb.id}')" class="px-3 py-1 rounded-xl text-xs font-mono font-bold border ${cls} flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full ${amb.progress < 1 ? 'bg-rose-400 animate-pulse-fast' : 'bg-emerald-400'}"></span>
+            <span>${amb.id}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectAmbulance(id) {
+      selectedAmbulanceId = id;
+      selectedBreakdownHospitalId = null;
+      syncAllViews();
+    }
+
+    function updateActiveMissionBanner() {
+      const amb = getSelectedAmbulance();
+      const hosp = HOSPITALS.find(h => h.id === amb.targetHospitalId) || HOSPITALS[0];
+      const etaMins = computeEtaMinutes(amb.lat, amb.lon, hosp, 1.0 - amb.progress * 0.4);
+      const pct = Math.round(amb.progress * 100);
+
+      // Update top Google Maps turn-by-turn link for selected ambulance
+      const gmapsBtn = document.getElementById('btn-active-gmaps');
+      if (gmapsBtn) {
+        gmapsBtn.href = buildGoogleMapsNavUrl(amb.lat, amb.lon, hosp.lat, hosp.lon);
+      }
+
+      document.getElementById('active-mission-banner').innerHTML = `
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Unit &amp; Condition</div>
+          <div class="font-bold text-white mt-0.5">${amb.callsign}</div>
+          <div class="text-[11px] font-semibold text-rose-400">${amb.condition} (${amb.severity})</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Assigned ER Destination</div>
+          <div class="font-bold text-cyan-300 mt-0.5">${hosp.name}</div>
+          <div class="text-[11px] text-slate-400">${hosp.area} • ${amb.bedLocked ? 'Bed Locked' : 'Pending Lock'}</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Clinical Vitals Note</div>
+          <div class="text-[11px] text-slate-200 mt-0.5 leading-snug">${amb.vitals}</div>
+        </div>
+        <div class="flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-mono text-slate-400">ETA: <strong class="text-emerald-300">${amb.progress >= 1 ? 'Arrived' : etaMins + 'm'}</strong></span>
+            <span class="font-mono text-cyan-300">${pct}%</span>
+          </div>
+          <div class="w-full bg-obsidian-800 h-2 rounded-full overflow-hidden mt-1.5">
+            <div class="bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 h-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * RENDER TACTICAL MAP (LEAFLET OR OFFLINE SVG VECTOR FALLBACK)
+     */
+    function renderMap() {
+      if (useSvgFallback) {
+        renderFallbackSvgMap();
+        return;
+      }
+      if (!leafletMap) return;
+
+      const selectedAmb = getSelectedAmbulance();
+
+      // 1. Congestion Zones
+      mapLayers.congestion.clearLayers();
+      if (showCongestionOverlay) {
+        CONGESTION_ZONES.forEach(cz => {
+          L.circle([cz.lat, cz.lon], {
+            radius: cz.radiusMeters,
+            color: '#d97706',
+            weight: 2,
+            fillColor: '#f59e0b',
+            fillOpacity: 0.24,
+            dashArray: '4,4'
+          })
+            .bindPopup(`<div class="text-xs"><div class="font-bold text-amber-300">${cz.label}</div><div class="text-slate-300">${cz.reason} (${cz.delayFactor}x delay)</div></div>`)
+            .addTo(mapLayers.congestion);
+        });
+      }
+
+      // 2. Ambulance Routes
+      mapLayers.routes.clearLayers();
+      AMBULANCES.forEach(amb => {
+        const isSel = amb.id === selectedAmbulanceId;
+        L.polyline(amb.routeCoords, {
+          color: isSel ? '#0284c7' : '#475569',
+          weight: isSel ? 5 : 3,
+          opacity: isSel ? 0.95 : 0.6,
+          dashArray: '9, 6',
+          className: isSel ? 'route-animated' : ''
+        }).addTo(mapLayers.routes);
+      });
+
+      // 3. Coimbatore Signal Junctions & Preemption Radius
+      mapLayers.junctions.clearLayers();
+      const juncStates = evaluateJunctionStates();
+      juncStates.forEach(j => {
+        const isGreen = j.state === 'GREEN_PREEMPTED' || j.state === 'GREEN_OVERRIDE';
+        const isHold = j.state === 'RED_HOLD';
+        const color = isGreen ? '#10b981' : isHold ? '#f43f5e' : j.state === 'APPROACHING' ? '#f59e0b' : '#475569';
+
+        if (isGreen) {
+          L.circle([j.lat, j.lon], {
+            radius: Math.min(350, preemptRadiusMeters * 0.35),
+            color: '#10b981',
+            weight: 1.5,
+            fillColor: '#10b981',
+            fillOpacity: 0.16
+          }).addTo(mapLayers.junctions);
+        }
+
+        L.circleMarker([j.lat, j.lon], {
+          radius: isGreen ? 8 : 6,
+          fillColor: color,
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 0.95
+        })
+          .bindPopup(`
+            <div class="text-xs space-y-1">
+              <div class="font-bold text-white">${j.name}</div>
+              <div class="text-[11px] text-slate-300">${j.corridor}</div>
+              <div class="font-mono text-[10px] ${isGreen ? 'text-emerald-400' : 'text-amber-300'}">State: ${j.state}</div>
+            </div>
+          `)
+          .addTo(mapLayers.junctions);
+      });
+
+      // 4. All 18 Coimbatore Hospitals with Photo Cover Cards on Map Locations
+      mapLayers.hospitals.clearLayers();
+      HOSPITALS.forEach(h => {
+        const isTarget = AMBULANCES.some(a => a.targetHospitalId === h.id && a.progress < 1);
+        const gmapsUrl = buildGoogleMapsNavUrl(selectedAmb.lat, selectedAmb.lon, h.lat, h.lon);
+        const fallbackImg = `https://placehold.co/640x320/0f172a/38bdf8?text=${encodeURIComponent(h.shortName)}`;
+
+        const icon = L.divIcon({
+          html: `
+            <div class="hosp-photo-pin relative w-[68px] rounded-xl overflow-hidden bg-slate-900 border-2 ${isTarget ? 'border-rose-500 ring-4 ring-rose-500/35' : 'border-white/95'} shadow-2xl">
+              <div class="relative h-9 w-full bg-slate-800 overflow-hidden">
+                <img src="${h.imageUrl}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${h.name}" class="w-full h-full object-cover" />
+                <span class="absolute top-0.5 right-0.5 px-1 rounded bg-slate-950/85 text-emerald-300 font-mono font-bold text-[8px] leading-tight">
+                  ${h.icuBeds + h.traumaBays}B
+                </span>
+              </div>
+              <div class="px-1 py-0.5 ${isTarget ? 'bg-rose-600 text-white' : 'bg-slate-900/95 text-cyan-200'} text-[9px] font-bold truncate text-center leading-tight">
+                ${h.shortName}
+              </div>
+            </div>
+          `,
+          className: '',
+          iconSize: [68, 54],
+          iconAnchor: [34, 48],
+          popupAnchor: [0, -46]
+        });
+
+        L.marker([h.lat, h.lon], { icon, zIndexOffset: isTarget ? 800 : 300 })
+          .bindPopup(`
+            <div class="text-xs space-y-2 w-[245px]">
+              <div class="relative h-24 -mx-1 -mt-1 rounded-t-lg overflow-hidden bg-slate-800">
+                <img src="${h.imageUrl}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${h.name}" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent"></div>
+                <span class="absolute top-2 left-2 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-950/85 text-amber-300 border border-amber-400/30">
+                  ${h.traumaLevel}
+                </span>
+                <div class="absolute bottom-1.5 left-2 right-2 font-bold text-white text-xs leading-snug">
+                  ${h.name}
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-300">${h.area}</div>
+              <div class="grid grid-cols-3 gap-1 bg-slate-900/90 border border-slate-700/80 rounded-lg p-1.5 text-center font-mono text-[10px]">
+                <div><div class="text-slate-400">ICU</div><div class="text-cyan-300 font-bold">${h.icuBeds}</div></div>
+                <div><div class="text-slate-400">TRAUMA</div><div class="text-emerald-300 font-bold">${h.traumaBays}</div></div>
+                <div><div class="text-slate-400">SURGE</div><div class="text-amber-300 font-bold">${h.surgeLoad}%</div></div>
+              </div>
+              <div class="text-[11px] text-slate-400">Emergency: <span class="text-slate-200">${h.phone}</span></div>
+              <div class="flex items-center gap-1.5 pt-0.5">
+                <button onclick="rerouteAmbulanceTo('${h.id}')" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold py-1.5 px-2 rounded-lg text-[11px] transition">
+                  Route Here
+                </button>
+                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-600 font-semibold py-1.5 px-2 rounded-lg text-[11px] transition">
+                  Google Maps
+                </a>
+              </div>
+            </div>
+          `)
+          .addTo(mapLayers.hospitals);
+      });
+
+      // 5. Active Ambulances
+      mapLayers.ambulances.clearLayers();
+      AMBULANCES.forEach(amb => {
+        const isSel = amb.id === selectedAmbulanceId;
+        const icon = L.divIcon({
+          html: `
+            <div class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-mono font-bold text-[10px] border-2 ${isSel ? 'border-amber-300 scale-110' : 'border-white'} shadow-xl whitespace-nowrap">
+              ${amb.id}
+            </div>
+          `,
+          className: '',
+          iconSize: [78, 22],
+          iconAnchor: [39, 11]
+        });
+
+        L.marker([amb.lat, amb.lon], { icon, zIndexOffset: isSel ? 900 : 500 })
+          .on('click', () => selectAmbulance(amb.id))
+          .bindPopup(`
+            <div class="text-xs space-y-1">
+              <div class="font-bold text-rose-400">${amb.callsign}</div>
+              <div class="text-slate-200">${amb.condition} (${amb.severity})</div>
+              <div class="text-[11px] text-slate-400">Progress: ${Math.round(amb.progress * 100)}%</div>
+            </div>
+          `)
+          .addTo(mapLayers.ambulances);
+      });
+    }
+
+    /**
+     * HIGH-DETAIL OFFLINE SVG VECTOR ROAD MAP FALLBACK (Coimbatore Arterial Roads)
+     */
+    function renderFallbackSvgMap() {
+      const svg = document.getElementById('fallback-map-svg');
+      if (!svg) return;
+
+      const minLat = 10.950, maxLat = 11.072;
+      const minLon = 76.940, maxLon = 77.098;
+      const toXY = (lat, lon) => ({
+        x: Math.round(((lon - minLon) / (maxLon - minLon)) * 820 + 40),
+        y: Math.round(480 - (((lat - minLat) / (maxLat - minLat)) * 410 + 35))
+      });
+
+      // Arterial Coimbatore Corridors (Avinashi Rd, Trichy Rd, Mettupalayam Rd, L&T Bypass)
+      const avinashi = [toXY(11.0183, 76.9674), toXY(11.0165, 76.9862), toXY(11.0247, 77.0028), toXY(11.0419, 77.0405), toXY(11.0645, 77.0885)];
+      const trichy = [toXY(10.9958, 76.9698), toXY(10.9968, 76.9932), toXY(11.0002, 77.0245)];
+      const mtp = [toXY(11.0183, 76.9674), toXY(11.0315, 76.9498)];
+      const south = [toXY(10.9905, 76.9618), toXY(10.9585, 76.9718)];
+
+      const polyStr = pts => pts.map(p => `${p.x},${p.y}`).join(' ');
+
+      let markup = `
+        <rect width="900" height="480" fill="#070d19" />
+        <polyline points="${polyStr(avinashi)}" fill="none" stroke="#1e293b" stroke-width="8" stroke-linecap="round" />
+        <polyline points="${polyStr(trichy)}" fill="none" stroke="#1e293b" stroke-width="7" stroke-linecap="round" />
+        <polyline points="${polyStr(mtp)}" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round" />
+        <polyline points="${polyStr(south)}" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round" />
+        <text x="520" y="185" fill="#475569" font-size="11" font-family="JetBrains Mono">AVINASHI RD (NH-544)</text>
+        <text x="410" y="345" fill="#475569" font-size="11" font-family="JetBrains Mono">TRICHY RD</text>
+      `;
+
+      // Active Ambulance Routes
+      AMBULANCES.forEach(amb => {
+        const pts = amb.routeCoords.map(c => toXY(c[0], c[1]));
+        markup += `<polyline points="${polyStr(pts)}" fill="none" stroke="${amb.id === selectedAmbulanceId ? '#22d3ee' : '#64748b'}" stroke-width="4" stroke-dasharray="8,5" />`;
+      });
+
+      // All 18 Hospitals
+      HOSPITALS.forEach(h => {
+        const p = toXY(h.lat, h.lon);
+        markup += `
+          <g>
+            <rect x="${p.x - 7}" y="${p.y - 7}" width="14" height="14" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" />
+            <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="bold" font-family="JetBrains Mono">H</text>
+            <text x="${p.x + 11}" y="${p.y + 3}" fill="#cbd5e1" font-size="9" font-family="Inter">${h.name.split(' ')[0]}</text>
+          </g>
+        `;
+      });
+
+      // Active Ambulances
+      AMBULANCES.forEach(amb => {
+        const p = toXY(amb.lat, amb.lon);
+        markup += `
+          <g>
+            <circle cx="${p.x}" cy="${p.y}" r="8" fill="#e11d48" stroke="#ffffff" stroke-width="2" />
+            <text x="${p.x}" y="${p.y - 12}" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="bold" font-family="JetBrains Mono">${amb.id}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = markup;
+    }
+
+    function recenterMap() {
+      if (leafletMap && !useSvgFallback) {
+        const bounds = L.latLngBounds(HOSPITALS.map(h => [h.lat, h.lon]));
+        leafletMap.fitBounds(bounds, { padding: [35, 35], animate: true });
+      } else {
+        renderFallbackSvgMap();
+      }
+    }
+
+    function toggleTrafficOverlay() {
+      showCongestionOverlay = !showCongestionOverlay;
+      const btn = document.getElementById('btn-toggle-traffic-overlay');
+      btn.classList.toggle('opacity-45', !showCongestionOverlay);
+      updateKpis();
+      renderMap();
+      renderMatchingEngine();
+      showToast(showCongestionOverlay ? 'Traffic bottleneck overlay enabled.' : 'Traffic bottleneck overlay hidden.', 'info');
+    }
+
+    function onPreemptRadiusChange(val) {
+      preemptRadiusMeters = parseInt(val, 10);
+      document.getElementById('preempt-radius-label').textContent = `${preemptRadiusMeters}m`;
+      updateKpis();
+      renderMap();
+      renderJunctionMatrix();
+    }
+
+    /**
+     * 3. RENDER HOSPITAL MATCHING ENGINE & "WHY THIS HOSPITAL?" BREAKDOWN
+     */
+    function onWeightChange() {
+      const rEta = parseInt(document.getElementById('slider-w-eta').value, 10);
+      const rBed = parseInt(document.getElementById('slider-w-bed').value, 10);
+      const rSpec = parseInt(document.getElementById('slider-w-spec').value, 10);
+      const sum = rEta + rBed + rSpec;
+
+      weights.eta = rEta / sum;
+      weights.bed = rBed / sum;
+      weights.spec = rSpec / sum;
+
+      document.getElementById('val-w-eta').textContent = `${Math.round(weights.eta * 100)}%`;
+      document.getElementById('val-w-bed').textContent = `${Math.round(weights.bed * 100)}%`;
+      document.getElementById('val-w-spec').textContent = `${Math.round(weights.spec * 100)}%`;
+
+      renderMatchingEngine();
+      updateKpis();
+    }
+
+    function applyWeightPreset(preset) {
+      let e = 40, b = 35, s = 25;
+      if (preset === 'SPEED') { e = 65; b = 20; s = 15; }
+      if (preset === 'CRITICAL') { e = 20; b = 45; s = 35; }
+
+      document.getElementById('slider-w-eta').value = e;
+      document.getElementById('slider-w-bed').value = b;
+      document.getElementById('slider-w-spec').value = s;
+      onWeightChange();
+      showToast(`Applied "${preset}" matching weight preset.`, 'info');
+    }
+
+    function inspectHospitalScore(hospId) {
+      selectedBreakdownHospitalId = hospId;
+      renderMatchingEngine();
+    }
+
+    /**
+     * REROUTE SELECTED AMBULANCE TO ANOTHER HOSPITAL
+     */
+    function rerouteAmbulanceTo(hospId) {
+      const amb = getSelectedAmbulance();
+      const target = HOSPITALS.find(h => h.id === hospId);
+      if (!amb || !target) return;
+
+      amb.targetHospitalId = hospId;
+      amb.routeCoords = [
+        [amb.lat, amb.lon],
+        [(amb.lat + target.lat) / 2 + 0.002, (amb.lon + target.lon) / 2 - 0.002],
+        [target.lat, target.lon]
+      ];
+      amb.progress = 0.05;
+      amb.bedLocked = true;
+      amb.preAlertAck = false;
+      selectedBreakdownHospitalId = hospId;
+
+      pushAuditLog(`${amb.id} dynamically rerouted to ${target.name}; ER bed locked.`, 'cyan');
+      showToast(`${amb.id} rerouted to ${target.name} with bed lock.`, 'success');
+      syncAllViews();
+    }
+
+    /**
+     * LIVE JUDGE DEMO EVENT INJECTORS: BOTTLENECK OR BED SURGE
+     */
+    function injectTrafficBottleneck() {
+      const amb = getSelectedAmbulance();
+      const target = HOSPITALS.find(h => h.id === amb.targetHospitalId) || HOSPITALS[0];
+      const midLat = (amb.lat + target.lat) / 2;
+      const midLon = (amb.lon + target.lon) / 2;
+
+      CONGESTION_ZONES.push({
+        id: `CZ-${Date.now().toString().slice(-4)}`,
+        label: 'Sudden Corridor Bottleneck',
+        lat: midLat,
+        lon: midLon,
+        radiusMeters: 450,
+        delayFactor: 1.75,
+        reason: 'Simulated road blockage / heavy congestion'
+      });
+
+      pushAuditLog(`Injected live traffic bottleneck near ${target.area}; ETAs & match scores recalculated.`, 'amber');
+      showToast('Traffic bottleneck injected on active corridor! Watch ETA & scores update.', 'info');
+      syncAllViews();
+    }
+
+    function simulateBedSurge() {
+      const amb = getSelectedAmbulance();
+      const ranked = rankHospitalsForAmbulance(amb);
+      if (ranked.length === 0) return;
+
+      const topHosp = ranked[0].hospital;
+      topHosp.icuBeds = 0;
+      topHosp.traumaBays = 0;
+      topHosp.surgeLoad = 96;
+
+      // Auto-suggest next best hospital
+      const updatedRank = rankHospitalsForAmbulance(amb);
+      const nextBest = updatedRank[0].hospital;
+
+      pushAuditLog(`ER Surge Alert: ${topHosp.name} ICU/Trauma beds full (0 avail). ${nextBest.name} now ranks #1.`, 'rose');
+      showToast(`${topHosp.name} beds set to 0! ${nextBest.name} now leads matching.`, 'info');
+      syncAllViews();
+    }
+
+    /**
+     * 4. RENDER HOSPITAL ER BED & PRE-ALERT DESK
+     */
+    function populateErHospitalDropdown() {
+      const sel = document.getElementById('er-desk-hospital-select');
+      const currentVal = sel.value;
+      sel.innerHTML = HOSPITALS.map(h => `<option value="${h.id}">${h.name} (${h.area})</option>`).join('');
+      if (currentVal && HOSPITALS.some(h => h.id === currentVal)) {
+        sel.value = currentVal;
+      }
+    }
+
+    function renderErDesk() {
+      populateErHospitalDropdown();
+      const sel = document.getElementById('er-desk-hospital-select');
+      const hosp = HOSPITALS.find(h => h.id === sel.value) || HOSPITALS[0];
+
+      document.getElementById('er-bed-controls').innerHTML = `
+        <div class="bg-obsidian-950 border border-slate-800 rounded-xl p-2.5 text-center">
+          <div class="text-[10px] font-mono uppercase text-slate-400">ICU Beds</div>
+          <div class="text-lg font-mono font-extrabold text-cyan-300 my-0.5">${hosp.icuBeds}</div>
+          <div class="flex items-center justify-center gap-1.5">
+            <button onclick="adjustHospitalBed('${hosp.id}', 'icuBeds', -1)" class="w-6 h-6 rounded-lg bg-obsidian-800 hover:bg-rose-500/30 text-slate-200 font-mono font-bold">-</button>
+            <button onclick="adjustHospitalBed('${hosp.id}', 'icuBeds', 1)" class="w-6 h-6 rounded-lg bg-obsidian-800 hover:bg-emerald-500/30 text-slate-200 font-mono font-bold">+</button>
+          </div>
+        </div>
+
+        <div class="bg-obsidian-950 border border-slate-800 rounded-xl p-2.5 text-center">
+          <div class="text-[10px] font-mono uppercase text-slate-400">Trauma Bays</div>
+          <div class="text-lg font-mono font-extrabold text-emerald-300 my-0.5">${hosp.traumaBays}</div>
+          <div class="flex items-center justify-center gap-1.5">
+            <button onclick="adjustHospitalBed('${hosp.id}', 'traumaBays', -1)" class="w-6 h-6 rounded-lg bg-obsidian-800 hover:bg-rose-500/30 text-slate-200 font-mono font-bold">-</button>
+            <button onclick="adjustHospitalBed('${hosp.id}', 'traumaBays', 1)" class="w-6 h-6 rounded-lg bg-obsidian-800 hover:bg-emerald-500/30 text-slate-200 font-mono font-bold">+</button>
+          </div>
+        </div>
+
+        <div class="bg-obsidian-950 border border-slate-800 rounded-xl p-2.5 text-center">
+          <div class="text-[10px] font-mono uppercase text-slate-400">ER Surge</div>
+          <div class="text-lg font-mono font-extrabold ${hosp.surgeLoad >= 75 ? 'text-rose-400' : 'text-amber-300'} my-0.5">${hosp.surgeLoad}%</div>
+          <div class="text-[10px] font-mono text-slate-400 mt-1">${hosp.cathLabReady ? 'Cath Ready' : 'Std ER'}</div>
+        </div>
+      `;
+
+      const incoming = AMBULANCES.filter(a => a.targetHospitalId === hosp.id && a.progress < 1);
+      document.getElementById('er-prealert-count').textContent = `${incoming.length} Incoming`;
+
+      const preList = document.getElementById('er-prealerts-list');
+      if (incoming.length === 0) {
+        preList.innerHTML = `<div class="text-[11px] text-slate-400 bg-obsidian-950/60 border border-slate-800/80 rounded-xl p-3 text-center">No active incoming ambulances routed to ${hosp.name}.</div>`;
+        return;
+      }
+
+      preList.innerHTML = incoming.map(amb => {
+        const eta = computeEtaMinutes(amb.lat, amb.lon, hosp, 1.0 - amb.progress * 0.4);
+        return `
+          <div class="bg-obsidian-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-rose-400">${amb.id} • ${amb.condition}</span>
+              <span class="font-mono text-[11px] font-bold text-cyan-300">ETA ${eta}m</span>
+            </div>
+            <div class="text-[11px] text-slate-300">${amb.vitals}</div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[10px] font-mono ${amb.preAlertAck ? 'text-emerald-400' : 'text-amber-300'}">
+                ${amb.preAlertAck ? '✓ Bay Reserved & Ack' : 'Awaiting ER Ack'}
+              </span>
+              <button onclick="acknowledgePreAlert('${amb.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg ${
+                amb.preAlertAck
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold'
+              } transition">
+                ${amb.preAlertAck ? 'Bay Reserved' : 'Ack & Reserve Bay'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function adjustHospitalBed(hospId, field, delta) {
+      const hosp = HOSPITALS.find(h => h.id === hospId);
+      if (!hosp) return;
+      hosp[field] = Math.max(0, Math.min(25, hosp[field] + delta));
+      hosp.surgeLoad = Math.max(20, Math.min(98, hosp.surgeLoad - delta * 4));
+      pushAuditLog(`${hosp.name}: ${field} updated to ${hosp[field]}.`, 'cyan');
+      syncAllViews();
+    }
+
+    function acknowledgePreAlert(ambId) {
+      const amb = AMBULANCES.find(a => a.id === ambId);
+      if (!amb) return;
+      amb.preAlertAck = true;
+      amb.bedLocked = true;
+      pushAuditLog(`ER Desk acknowledged ${amb.id} pre-alert and reserved trauma/ICU bay.`, 'emerald');
+      showToast(`Pre-alert acknowledged & trauma bay reserved for ${amb.id}.`, 'success');
+      renderErDesk();
+    }
+
+    /**
+     * 5. RENDER TRAFFIC CONTROL & GREEN CORRIDOR PREEMPTION MATRIX
+     */
+    function renderJunctionMatrix() {
+      const states = evaluateJunctionStates();
+      const list = document.getElementById('junction-matrix-list');
+
+      list.innerHTML = states.map(j => {
+        const isGreen = j.state === 'GREEN_PREEMPTED' || j.state === 'GREEN_OVERRIDE';
+        const isHold = j.state === 'RED_HOLD';
+
+        const badgeClass = isGreen
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : isHold
+          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+          : j.state === 'APPROACHING'
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+          : 'bg-slate-800 text-slate-400 border-slate-700';
+
+        const statusLabel = isGreen
+          ? 'GREEN PREEMPTED'
+          : isHold
+          ? 'CROSS-TRAFFIC HOLD'
+          : j.state === 'APPROACHING'
+          ? `APPROACHING (${j.nearestDist}m)`
+          : 'NORMAL CYCLE';
+
+        return `
+          <div class="bg-obsidian-950/90 border ${isGreen ? 'border-emerald-500/40' : 'border-slate-800'} rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-white">${j.name}</div>
+              <div class="text-[10px] text-slate-400">
+                ${j.corridor} ${j.nearestDist !== null ? `• <span class="font-mono text-cyan-300">${j.nearestDist}m</span> (${j.nearestAmb})` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
+                ${statusLabel}
+              </span>
+              <button onclick="cycleJunctionOverride('${j.id}')" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-obsidian-850 hover:bg-obsidian-700 text-slate-200 border border-slate-700 transition" title="Toggle Auto / Force Green / Hold">
+                Override
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cycleJunctionOverride(juncId) {
+      const j = JUNCTIONS.find(item => item.id === juncId);
+      if (!j) return;
+      if (j.manualOverride === null) j.manualOverride = 'GREEN';
+      else if (j.manualOverride === 'GREEN') j.manualOverride = 'RED_HOLD';
+      else j.manualOverride = null;
+
+      pushAuditLog(`Traffic operator set ${j.name} override to ${j.manualOverride || 'AUTO-RADIUS'}.`, 'emerald');
+      updateKpis();
+      renderMap();
+      renderJunctionMatrix();
+    }
+
+    /**
+     * AUDIT LOG RENDERER
+     */
+    function pushAuditLog(text, type = 'cyan') {
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      AUDIT_LOGS.unshift({ time: now, text, type });
+      if (AUDIT_LOGS.length > 30) AUDIT_LOGS.pop();
+      renderAuditLog();
+    }
+
+    function renderAuditLog() {
+      const el = document.getElementById('audit-log-list');
+      if (!el) return;
+      const colorMap = {
+        rose: 'text-rose-400',
+        cyan: 'text-cyan-400',
+        emerald: 'text-emerald-400',
+        amber: 'text-amber-400'
+      };
+      el.innerHTML = AUDIT_LOGS.map(item => `
+        <div class="bg-obsidian-950/75 border border-slate-800/80 rounded-lg px-2.5 py-1.5 flex items-start gap-2">
+          <span class="text-slate-500 shrink-0">[${item.time}]</span>
+          <span class="${colorMap[item.type] || 'text-slate-300'}">${item.text}</span>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * ROLE VIEW SWITCHER & SIMULATION CONTROLS
+     */
+    function setRoleView(role) {
+      currentRoleView = role;
+      document.querySelectorAll('.role-pill').forEach(btn => {
+        btn.className = 'role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent whitespace-nowrap transition';
+      });
+      const activeBtn = document.getElementById(`role-btn-${role}`);
+      if (activeBtn) {
+        activeBtn.className = 'role-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap transition';
+      }
+
+      const leftCol = document.getElementById('col-left-main');
+      const rightCol = document.getElementById('col-right-sidebar');
+      const mapSec = document.getElementById('map-section');
+      const matchSec = document.getElementById('matching-engine-section');
+      const erSec = document.getElementById('er-desk-section');
+      const trafficSec = document.getElementById('traffic-section');
+
+      // Reset default visibility
+      leftCol.className = 'lg:col-span-7 xl:col-span-8 space-y-4';
+      rightCol.className = 'lg:col-span-5 xl:col-span-4 space-y-4';
+      mapSec.classList.remove('hidden');
+      matchSec.classList.remove('hidden');
+      erSec.classList.remove('hidden');
+      trafficSec.classList.remove('hidden');
+
+      if (role === 'AMBULANCE') {
+        rightCol.classList.add('hidden');
+        leftCol.className = 'lg:col-span-12 space-y-4';
+      } else if (role === 'HOSPITAL') {
+        leftCol.classList.add('hidden');
+        trafficSec.classList.add('hidden');
+        rightCol.className = 'lg:col-span-12 space-y-4';
+      } else if (role === 'TRAFFIC') {
+        matchSec.classList.add('hidden');
+        erSec.classList.add('hidden');
+      }
+
+      if (leafletMap && !useSvgFallback) {
+        setTimeout(() => leafletMap.invalidateSize(), 150);
+      }
+    }
+
+    function toggleSimulation() {
+      simRunning = !simRunning;
+      const btn = document.getElementById('btn-sim-toggle');
+      const label = document.getElementById('label-sim-toggle');
+      const icon = document.getElementById('icon-sim-toggle');
+
+      if (simRunning) {
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition active:scale-95';
+        label.textContent = 'Live Sim: ON';
+        icon.setAttribute('data-lucide', 'pause');
+      } else {
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition active:scale-95';
+        label.textContent = 'Live Sim: PAUSED';
+        icon.setAttribute('data-lucide', 'play');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleSimSpeed() {
+      simSpeed = simSpeed === 1 ? 2 : 1;
+      document.getElementById('btn-sim-speed').textContent = `${simSpeed}x`;
+      showToast(`Simulation speed set to ${simSpeed}x.`, 'info');
+    }
+
+    function openDispatchModal() {
+      document.getElementById('dispatch-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDispatchModal() {
+      document.getElementById('dispatch-modal').classList.add('hidden');
+    }
+
+    function setHospitalCategoryFilter(cat) {
+      hospitalCategoryFilter = cat;
+      document.querySelectorAll('.hcat-btn').forEach(btn => {
+        btn.className = 'hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white border border-transparent transition';
+      });
+      const active = document.getElementById(`hcat-${cat}`);
+      if (active) {
+        active.className = 'hcat-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition';
+      }
+      renderMatchingEngine();
+    }
+
+    function focusHospitalOnMap(hospId) {
+      const h = HOSPITALS.find(item => item.id === hospId);
+      if (!h) return;
+      selectedBreakdownHospitalId = hospId;
+      renderMatchingEngine();
+      if (leafletMap && !useSvgFallback) {
+        leafletMap.setView([h.lat, h.lon], 15, { animate: true });
+      }
+    }
+
+    function renderMatchingEngine() {
+      const amb = getSelectedAmbulance();
+      const allRanked = rankHospitalsForAmbulance(amb);
+      const query = (document.getElementById('hospital-search-input')?.value || '').trim().toLowerCase();
+
+      const filteredRanked = allRanked.filter(item => {
+        const h = item.hospital;
+        if (hospitalCategoryFilter !== 'ALL' && !h.categoryTags.includes(hospitalCategoryFilter)) {
+          return false;
+        }
+        if (query) {
+          const hay = `${h.name} ${h.area} ${h.traumaLevel} ${h.specialties.join(' ')}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('hospital-ranking-list');
+      const activeHospId = selectedBreakdownHospitalId || amb.targetHospitalId || (filteredRanked[0]?.hospital.id || allRanked[0].hospital.id);
+
+      if (filteredRanked.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 bg-obsidian-950/70 border border-slate-800 rounded-xl p-4 text-center">No Coimbatore hospitals match "${query}" under the selected filter.</div>`;
+      } else {
+        listEl.innerHTML = filteredRanked.map((item) => {
+          const h = item.hospital;
+          const overallRank = allRanked.findIndex(r => r.hospital.id === h.id) + 1;
+          const isAssigned = h.id === amb.targetHospitalId;
+          const isInspected = h.id === activeHospId;
+          const gmapsUrl = buildGoogleMapsNavUrl(amb.lat, amb.lon, h.lat, h.lon);
+          const fallbackImg = `https://placehold.co/320x240/0f172a/38bdf8?text=${encodeURIComponent(h.shortName)}`;
+
+          return `
+            <div onclick="focusHospitalOnMap('${h.id}')" class="cursor-pointer rounded-xl p-2.5 border transition ${
+              isInspected
+                ? 'bg-obsidian-850 border-cyan-400/70 shadow-md shadow-cyan-500/10'
+                : 'bg-obsidian-950/70 hover:bg-obsidian-850/80 border-slate-800'
+            }">
+              <div class="flex items-start gap-3">
+                <!-- Hospital Cover Thumbnail -->
+                <div class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-800 border border-slate-700/80 shrink-0">
+                  <img src="${h.imageUrl}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${h.name}" class="w-full h-full object-cover" />
+                  <span class="absolute top-1 left-1 font-mono text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-slate-950/85 text-white border border-slate-700">
+                    #${overallRank}
+                  </span>
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <h3 class="text-xs sm:text-sm font-bold text-white truncate">${h.name}</h3>
+                        ${isAssigned ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ASSIGNED</span>` : ''}
+                      </div>
+                      <div class="text-[11px] text-slate-400 mt-0.5 truncate">
+                        ${h.area} • <span class="text-amber-300/90">${h.traumaLevel}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-300 mt-1">
+                        <span class="font-mono text-cyan-300 font-semibold">${item.etaMins} min ETA</span> • ICU: <strong class="text-white">${h.icuBeds}</strong> • Trauma: <strong class="text-white">${h.traumaBays}</strong>
+                      </div>
+                    </div>
+
+                    <div class="text-right shrink-0">
+                      <div class="text-[10px] font-mono uppercase text-slate-400">Match</div>
+                      <div class="text-base font-mono font-extrabold ${item.compositeScore >= 75 ? 'text-emerald-400' : item.compositeScore >= 55 ? 'text-cyan-300' : 'text-amber-400'}">
+                        ${item.compositeScore}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-2 flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80 flex-wrap">
+                <div class="text-[11px] text-slate-400 truncate max-w-[230px]">
+                  ${item.reasons.slice(0, 2).join(' • ')}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 inline-flex items-center gap-1 transition">
+                    <span>Google Maps</span>
+                  </a>
+                  ${!isAssigned ? `
+                    <button onclick="event.stopPropagation(); rerouteAmbulanceTo('${h.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 transition">
+                      Route Here
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderWhyThisHospitalPanel(allRanked, activeHospId, amb);
+      lucide.createIcons();
+    }
+    function renderWhyThisHospitalPanel(ranked, targetId, amb) {
+      const entry = ranked.find(r => r.hospital.id === targetId) || ranked[0];
+      const h = entry.hospital;
+      const gmapsUrl = buildGoogleMapsNavUrl(amb.lat, amb.lon, h.lat, h.lon);
+      const fallbackImg = `https://placehold.co/640x320/0f172a/38bdf8?text=${encodeURIComponent(h.shortName)}`;
+      const panel = document.getElementById('why-hospital-panel');
+
+      panel.innerHTML = `
+        <!-- Hero Cover Image Banner -->
+        <div class="relative h-32 -mx-3.5 -mt-3.5 rounded-t-xl overflow-hidden bg-slate-800 border-b border-slate-800">
+          <img src="${h.imageUrl}" onerror="this.onerror=null;this.src='${fallbackImg}';" alt="${h.name}" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-obsidian-950 via-obsidian-950/45 to-transparent"></div>
+          <div class="absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-obsidian-950/85 text-cyan-300 border border-cyan-500/35">
+              Why This Hospital?
+            </span>
+            <span class="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-obsidian-950/90 text-emerald-300 border border-emerald-500/40">
+              ${entry.compositeScore} / 100
+            </span>
+          </div>
+          <div class="absolute bottom-2.5 left-3 right-3">
+            <h4 class="text-sm font-bold text-white leading-tight">${h.name}</h4>
+            <div class="text-[11px] text-slate-300 truncate">${h.area} • ${h.phone}</div>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-[11px]">
+          <div>
+            <div class="flex justify-between text-slate-300 mb-0.5">
+              <span>ETA &amp; Traffic Score (${Math.round(weights.eta * 100)}% wt)</span>
+              <span class="font-mono text-cyan-300">${entry.etaScore}/100 (${entry.etaMins}m)</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-cyan-400 h-full" style="width:${entry.etaScore}%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-slate-300 mb-0.5">
+              <span>Critical Bed Readiness (${Math.round(weights.bed * 100)}% wt)</span>
+              <span class="font-mono text-emerald-300">${entry.bedScore}/100</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-emerald-400 h-full" style="width:${entry.bedScore}%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-slate-300 mb-0.5">
+              <span>${amb.condition} Fit &amp; Surge (${Math.round(weights.spec * 100)}% wt)</span>
+              <span class="font-mono text-amber-300">${entry.specScore}/100</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-amber-400 h-full" style="width:${entry.specScore}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-obsidian-900 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px] text-slate-300">
+          <div class="font-mono text-[10px] uppercase text-slate-400">Decision Factors</div>
+          ${entry.reasons.map(r => `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span><span>${r}</span></div>`).join('')}
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button onclick="rerouteAmbulanceTo('${h.id}')" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold py-2 px-3 rounded-xl text-xs transition">
+            Assign &amp; Lock ER Bed
+          </button>
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-semibold py-2 px-3 rounded-xl text-xs inline-flex items-center gap-1 transition">
+            <span>Google Maps</span>
+          </a>
+        </div>
+      `;
+    }
+
+    function handleNewDispatch(e) {
+      e.preventDefault();
+      const pickupLabel = document.getElementById('disp-pickup').value;
+      const condition = document.getElementById('disp-condition').value;
+      const severity = document.getElementById('disp-severity').value;
+      const vitals = document.getElementById('disp-vitals').value.trim();
+
+      const pickupCoords = PICKUP_ZONES[pickupLabel] || { lat: 11.0183, lon: 76.9674 };
+      const unitNum = AMBULANCES.length + 1;
+      const newAmb = {
+        id: `AMB-TN37-0${unitNum}`,
+        callsign: `ALS-0${unitNum} (TN-37-G-108${unitNum})`,
+        crew: 'Paramedic Karthik & Pilot Velu',
+        condition,
+        severity,
+        vitals,
+        pickupLabel,
+        lat: pickupCoords.lat,
+        lon: pickupCoords.lon,
+        targetHospitalId: HOSPITALS[0].id,
+        routeCoords: [[pickupCoords.lat, pickupCoords.lon], [HOSPITALS[0].lat, HOSPITALS[0].lon]],
+        progress: 0.04,
+        speedKmh: 50,
+        bedLocked: false,
+        preAlertAck: false
+      };
+
+      // Score best hospital automatically
+      const bestMatch = rankHospitalsForAmbulance(newAmb)[0];
+      if (bestMatch) {
+        newAmb.targetHospitalId = bestMatch.hospital.id;
+        newAmb.routeCoords = [
+          [pickupCoords.lat, pickupCoords.lon],
+          [(pickupCoords.lat + bestMatch.hospital.lat) / 2, (pickupCoords.lon + bestMatch.hospital.lon) / 2],
+          [bestMatch.hospital.lat, bestMatch.hospital.lon]
+        ];
+        newAmb.bedLocked = true;
+        if (bestMatch.hospital.traumaBays > 0) bestMatch.hospital.traumaBays -= 1;
+        else if (bestMatch.hospital.icuBeds > 0) bestMatch.hospital.icuBeds -= 1;
+      }
+
+      AMBULANCES.unshift(newAmb);
+      selectedAmbulanceId = newAmb.id;
+      selectedBreakdownHospitalId = newAmb.targetHospitalId;
+
+      closeDispatchModal();
+      pushAuditLog(
+        `NEW DISPATCH ${newAmb.id} (${condition}) from ${pickupLabel} -> matched ${bestMatch.hospital.name} (Score ${bestMatch.compositeScore}).`,
+        'rose'
+      );
+      showToast(`Dispatched ${newAmb.id} to ${bestMatch.hospital.name}! ER bed reserved.`, 'success');
+      syncAllViews();
+    }
+
+    /**
+     * JUDGE & ARCHITECTURE DRAWER CONTROLS
+     */
+    function openJudgeDrawer() {
+      document.getElementById('judge-drawer').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeJudgeDrawer() {
+      document.getElementById('judge-drawer').classList.add('hidden');
+    }
+
+    /**
+     * NON-BLOCKING TOAST HELPER
+     */
+    function showToast(message, variant = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'border-emerald-500/50 text-emerald-200',
+        info: 'border-cyan-500/50 text-cyan-200',
+        warning: 'border-amber-500/50 text-amber-200'
+      };
+      el.className = `pointer-events-auto bg-obsidian-900/95 border ${styles[variant] || styles.info} rounded-xl px-3.5 py-2.5 shadow-2xl text-xs font-medium backdrop-blur-md transition-opacity duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+  </script>
+</body>
+</html>
